@@ -243,13 +243,24 @@ def build_vejman_case(session, vejman_token: str, case: dict) -> dict:
     }
 
 
-def is_parklet(details: dict) -> bool:
-    """Whether the case's equipment includes a parklet.
+# Which version of the rule in is_parklet() decided a stored is_parklet. Bump it
+# whenever the rule changes: process.py then fetches every igangværende
+# tilladelse once more, so the ones already stored are decided again.
+#   1  udstyr of type "Andet" described as exactly "Parklet"
+#   2  that description or the applicant's reference mentions parklet anywhere
+PARKLET_RULE = 2
 
-    Vejman has no type of its own for parklets: they are registered as udstyr
-    of type "Andet" with "Parklet" in the description. That is free text, so it
-    is trimmed and compared without regard to case. The app leaves parklets off
-    the weekly inspection list from October to March (TilsynAPI decides that).
+
+def is_parklet(details: dict) -> bool:
+    """Whether the case is for a parklet.
+
+    Vejman has no type of its own for parklets, so the caseworkers write it in
+    free text, in one of two places: the description of udstyr of type "Andet",
+    or the applicant's reference (applicant_reference_number, wherever Vejman
+    puts it in the case). Either is enough. It is sometimes a whole sentence,
+    so the text only has to contain the word, in any case. The app leaves
+    parklets off the weekly inspection list from October to March (TilsynAPI
+    decides that).
     """
     rovm = (details or {}).get("rovm")
     equipment = rovm.get("equipment") if isinstance(rovm, dict) else None
@@ -258,9 +269,27 @@ def is_parklet(details: dict) -> bool:
             continue
         kind = row.get("type")
         kind = kind.get("value") if isinstance(kind, dict) else kind
-        if _folded(kind) == "andet" and _folded(row.get("description")) == "parklet":
+        if _folded(kind) == "andet" and _mentions_parklet(row.get("description")):
             return True
-    return False
+    return any(_mentions_parklet(reference)
+               for reference in _values_of(details, "applicant_reference_number"))
+
+
+def _mentions_parklet(text) -> bool:
+    return "parklet" in _folded(text)
+
+
+def _values_of(obj, key):
+    """Every value of `key` in obj, at any depth."""
+    if isinstance(obj, dict):
+        for name, value in obj.items():
+            if name == key:
+                yield value
+            else:
+                yield from _values_of(value, key)
+    elif isinstance(obj, list):
+        for item in obj:
+            yield from _values_of(item, key)
 
 
 def _folded(value) -> str:

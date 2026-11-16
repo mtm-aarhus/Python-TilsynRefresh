@@ -15,7 +15,7 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from office365.sharepoint.client_context import ClientContext
 
 from pez import fetch_pez_cases
-from vejman import build_vejman_case, fetch_vejman_case_list, list_level_fingerprint
+from vejman import PARKLET_RULE, build_vejman_case, fetch_vejman_case_list, list_level_fingerprint
 
 
 
@@ -249,12 +249,12 @@ def process(orchestrator_connection: OrchestratorConnection, queue_element: Queu
         # end_date, so a real change never lands here. Cases from the narrow
         # windows are always refetched in full, as before.
         #
-        # Whether a case is a parklet is only in the case details. A case stored
-        # before the robot looked for parklets has no is_parklet yet, so it is
-        # fetched in full once, even when nothing else moved.
+        # Whether a case is a parklet is only in the case details. A case whose
+        # is_parklet was decided by an older rule (vejman.PARKLET_RULE), or not
+        # at all yet, is fetched in full once, even when nothing else moved.
         if base_case["refresh_only"] and existing:
             if existing.get("list_fields_hash") == list_fields_hash:
-                if "is_parklet" in existing:
+                if existing.get("parklet_rule") == PARKLET_RULE:
                     skipped_unchanged += 1
                     unchanged += 1
                     continue
@@ -310,6 +310,7 @@ def process(orchestrator_connection: OrchestratorConnection, queue_element: Queu
             "applicant": case["applicant"],
             "rovm_equipment_type": case["rovm_equipment_type"],
             "is_parklet": case["is_parklet"],
+            "parklet_rule": PARKLET_RULE,
             "full_address": case["full_address"],
             "location_hash": location_hash,
         })
@@ -337,6 +338,7 @@ def process(orchestrator_connection: OrchestratorConnection, queue_element: Queu
                 "marker": case["marker"],
                 "rovm_equipment_type": case["rovm_equipment_type"],
                 "is_parklet": case["is_parklet"],
+                "parklet_rule": PARKLET_RULE,
                 "applicant_folder_number": case["applicant_folder_number"],
                 "authority_reference_number": case["authority_reference_number"],
                 "street_status": case["street_status"],
@@ -370,6 +372,7 @@ def process(orchestrator_connection: OrchestratorConnection, queue_element: Queu
                 "marker": case["marker"],
                 "rovm_equipment_type": case["rovm_equipment_type"],
                 "is_parklet": case["is_parklet"],
+                "parklet_rule": PARKLET_RULE,
                 "applicant_folder_number": case["applicant_folder_number"],
                 "authority_reference_number": case["authority_reference_number"],
                 "street_status": case["street_status"],
