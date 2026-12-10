@@ -1,6 +1,8 @@
 from datetime import datetime
 import requests
 
+from pez_auth import login
+
 
 ALLOWED_NUMRE = {
     "1B.", "2B.", "3B.", "4B.", "5B.", "7B.",
@@ -23,8 +25,10 @@ FAKTURALINJE_MAP = {
 }
 
 
-def fetch_pez_cases(orchestrator_connection, session: requests.Session, username: str, password: str):
-    access_token = login(session, username, password)
+def fetch_pez_cases(
+    orchestrator_connection, session: requests.Session, username: str, password: str, totp_secret: str
+):
+    access_token = login(session, username, password, totp_secret)
 
     headers_list = {
         "accept": "application/json, text/plain, */*",
@@ -171,46 +175,6 @@ def fetch_pez_cases(orchestrator_connection, session: requests.Session, username
         })
 
     return cases
-
-
-def login(session: requests.Session, username: str, password: str) -> str:
-    session.get(
-        "https://pez.giantleap.net/login",
-        headers={"accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"},
-        timeout=30,
-    ).raise_for_status()
-
-    session.post(
-        "https://pez.giantleap.net/rest/public/initiate-login",
-        json={"username": username},
-        headers={
-            "accept": "application/json, text/plain, */*",
-            "content-type": "application/json;charset=UTF-8",
-            "origin": "https://pez.giantleap.net",
-            "referer": "https://pez.giantleap.net/login",
-        },
-        timeout=30,
-    ).raise_for_status()
-
-    resp = session.post(
-        "https://pez.giantleap.net/rest/oauth/token",
-        data={
-            "client_id": "web-client",
-            "grant_type": "password",
-            "username": username,
-            "password": password,
-        },
-        headers={
-            "accept": "application/json, text/plain, */*",
-            "content-type": "application/x-www-form-urlencoded",
-            "origin": "https://pez.giantleap.net",
-            "referer": "https://pez.giantleap.net/login",
-            "authorization": "Basic d2ViLWNsaWVudDp3ZWItY2xpZW50",
-        },
-        timeout=30,
-    )
-    resp.raise_for_status()
-    return resp.json()["access_token"]
 
 
 def is_valid_cvr(cvr_str: str) -> bool:

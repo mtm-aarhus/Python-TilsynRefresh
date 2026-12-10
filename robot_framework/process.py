@@ -42,6 +42,7 @@ def process(orchestrator_connection: OrchestratorConnection, queue_element: Queu
     pez_cred = orchestrator_connection.get_credential("PEZUI")
     pez_username = pez_cred.username
     pez_password = pez_cred.password
+    pez_totp_secret = orchestrator_connection.get_credential("PEZUISecret").password
 
     cosmos_credentials = orchestrator_connection.get_credential("AAKTilsynDB")
     cosmos_url = cosmos_credentials.username
@@ -94,6 +95,7 @@ def process(orchestrator_connection: OrchestratorConnection, queue_element: Queu
         session=session,
         username=pez_username,
         password=pez_password,
+        totp_secret=pez_totp_secret,
     )
 
     orchestrator_connection.log_info(f"PEZ candidate cases: {len(pez_cases)}")
